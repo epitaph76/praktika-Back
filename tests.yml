@@ -1,0 +1,5 @@
+repo_owner: epitaph76
+kittygram_domain: http://127.0.0.1:9000/kittygram
+taski_domain: <Taski HTTPS URL>
+dockerhub_username: kick3
+EDU_PROVISIONING_ID: <resource ID>

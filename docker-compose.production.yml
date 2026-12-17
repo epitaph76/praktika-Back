@@ -1,0 +1,56 @@
+volumes:
+  pg_data:
+  static:
+  media:
+
+services:
+  db:
+    image: postgres:13
+    env_file: .env
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  backend:
+    image: ${DOCKER_USERNAME:?Set DOCKER_USERNAME}/kittygram_backend:${IMAGE_TAG:-latest}
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             exec gunicorn --bind 0.0.0.0:8000 --workers 2 kittygram_backend.wsgi:application"
+    volumes:
+      - static:/static
+      - media:/media
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+
+  frontend:
+    image: ${DOCKER_USERNAME:?Set DOCKER_USERNAME}/kittygram_frontend:${IMAGE_TAG:-latest}
+    volumes:
+      - static:/static
+
+  gateway:
+    image: ${DOCKER_USERNAME:?Set DOCKER_USERNAME}/kittygram_gateway:${IMAGE_TAG:-latest}
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:9000:80"
+    volumes:
+      - static:/static:ro
+      - media:/media:ro
+    restart: unless-stopped
